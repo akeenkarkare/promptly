@@ -1,0 +1,28 @@
+[package]
+name = "promptly-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "promptly_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { workspace = true }
+
+[dependencies]
+tauri = { workspace = true, features = ["macos-private-api"] }
+tauri-plugin-global-shortcut = { workspace = true }
+tauri-plugin-fs = { workspace = true }
+tauri-plugin-dialog = { workspace = true }
+tauri-plugin-store = { workspace = true }
+
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+promptly-core = { workspace = true }
+promptly-stealth = { workspace = true }
+promptly-store = { workspace = true }

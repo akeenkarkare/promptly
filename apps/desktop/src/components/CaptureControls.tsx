@@ -33,6 +33,9 @@ export function CaptureControls({ onError }: Props) {
     try {
       await startCapture();
       setRunning(true);
+      // Clear the download bar once capture is running — by this point the
+      // model is on disk, regardless of whether we downloaded or used cache.
+      setProgress(null);
       const status = await getModelStatus();
       setModelPresent(status.present);
     } catch (e) {

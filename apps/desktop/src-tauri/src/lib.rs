@@ -7,14 +7,19 @@ pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-                // Use crate-name targets (with underscores). The plan's
-                // "promptly=debug" was wrong — there is no `promptly` crate.
+                // Crate-name targets use underscores. Default filter is
+                // intentionally tight to keep the dev terminal readable.
                 tracing_subscriber::EnvFilter::new(
-                    "warn,promptly_core=debug,promptly_app_lib=debug,promptly_stealth=debug,ort=warn",
+                    "warn,promptly_core=info,promptly_app_lib=info,promptly_stealth=info",
                 )
             }),
         )
         .init();
+
+    // Route whisper.cpp + ggml C-side logs through tracing so they obey our
+    // env filter. Without this they print directly to stdout and spam the
+    // terminal with model-load details on every startup.
+    whisper_rs::install_logging_hooks();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())

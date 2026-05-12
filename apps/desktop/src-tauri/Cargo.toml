@@ -25,6 +25,7 @@ tracing-subscriber = { workspace = true }
 tokio = { workspace = true }
 parking_lot = { workspace = true }
 cpal = { workspace = true }
+whisper-rs = { workspace = true }
 
 promptly-core = { workspace = true }
 promptly-stealth = { workspace = true }

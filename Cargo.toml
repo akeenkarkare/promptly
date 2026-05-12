@@ -39,6 +39,36 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # OS / version detection
 os_info = "3"
 
+# Audio pipeline (M2)
+cpal = "0.16"
+ringbuf = "0.4"
+rubato = "0.16"
+hound = "3.5"
+crossbeam-channel = "0.5"
+dirs = "5"
+parking_lot = "0.12"
+
+# STT (M2)
+whisper-rs = "0.14"
+
+# VAD (M2)
+# ort 2.x ABI churn during 2.0 RC. rc.12 has a vitis-EP compile bug against
+# its bundled onnxruntime-sys; pin exact rc.10 which is the last green release.
+# Defaults give us: std, ndarray, tracing, download-binaries, copy-dylibs.
+# download-binaries ships a vendored onnxruntime so we don't need the user
+# to install one or set DYLD_LIBRARY_PATH; copy-dylibs places it next to
+# the binary at build time.
+ort = { version = "=2.0.0-rc.10" }
+ndarray = "0.16"
+
+# HTTP (model downloads, future LLM)
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+futures = "0.3"
+
+# Hashing for model integrity
+sha2 = "0.10"
+hex = "0.4"
+
 # Promptly internal crates
 promptly-core = { path = "crates/promptly-core" }
 promptly-stealth = { path = "crates/promptly-stealth" }

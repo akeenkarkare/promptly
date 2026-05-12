@@ -6,7 +6,30 @@ license.workspace = true
 
 [dependencies]
 serde = { workspace = true }
+serde_json = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true }
+crossbeam-channel = { workspace = true }
+parking_lot = { workspace = true }
+
+# Audio
+cpal = { workspace = true }
+ringbuf = { workspace = true }
+rubato = { workspace = true }
+hound = { workspace = true }
+
+# VAD
+ort = { workspace = true }
+ndarray = { workspace = true }
+
+# STT
+whisper-rs = { workspace = true }
+
+# Model downloads
+dirs = { workspace = true }
+reqwest = { workspace = true }
+futures = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }

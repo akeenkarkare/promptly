@@ -13,11 +13,14 @@ dist-ssr/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/schemas/
 
-# Whisper / VAD models (downloaded at runtime)
+# Whisper models (downloaded at runtime)
 *.bin
 *.gguf
 *.ggml
 resources/models/*
+
+# Silero VAD ONNX is vendored on purpose (2.3 MB), keep it tracked
+!resources/silero_vad.onnx
 
 # OS
 .DS_Store

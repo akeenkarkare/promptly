@@ -117,6 +117,7 @@ pub async fn start_capture(
     let pipeline = Pipeline::start(PipelineConfig {
         vad_model_path: vad_path,
         whisper_model_path: whisper_path,
+        capture_system_audio: true,
     })
     .map_err(|e| e.to_string())?;
 

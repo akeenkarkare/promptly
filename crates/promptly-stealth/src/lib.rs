@@ -34,8 +34,9 @@ pub enum AutoHide {
 #[serde(rename_all = "snake_case")]
 pub enum SysAudioBackend {
     Wasapi,
-    CoreAudioTaps,
-    ScStreamFallback,
+    /// macOS ScreenCaptureKit audio path (`SCStream` with audio enabled).
+    /// Used because it works on macOS 13+ without a Swift helper or kext.
+    ScreenCaptureKit,
     PipeWire,
     PulseAudio,
     Unsupported,
@@ -89,19 +90,11 @@ pub fn detect() -> StealthCaps {
             .next()
             .and_then(|s| s.parse::<u32>().ok())
             .unwrap_or(0);
-        let minor = version
-            .split('.')
-            .nth(1)
-            .and_then(|s| s.parse::<u32>().ok())
-            .unwrap_or(0);
 
         // True hide works on macOS ≤ 14. Apple broke it in 15.4+; treat all 15.x
         // as broken to be safe (some pre-15.4 may still work, but we don't lie).
         let true_hide = major <= 14;
         let auto_hide = if true_hide { AutoHide::None } else { AutoHide::MacScreenCaptureKit };
-
-        // Core Audio Taps exist 14.2+; below that we'll need an SCStream fallback.
-        let tap_supported = major > 14 || (major == 14 && minor >= 2);
 
         return StealthCaps {
             os: Os::MacOs,
@@ -110,16 +103,8 @@ pub fn detect() -> StealthCaps {
             auto_hide_on_share: auto_hide,
             system_audio: SysAudioCaps {
                 supported: true,
-                backend: if tap_supported {
-                    SysAudioBackend::CoreAudioTaps
-                } else {
-                    SysAudioBackend::ScStreamFallback
-                },
-                note: if tap_supported {
-                    "Core Audio Taps (CATapDescription) — first-party, no virtual driver."
-                } else {
-                    "ScreenCaptureKit audio fallback (macOS 14.0–14.1)."
-                },
+                backend: SysAudioBackend::ScreenCaptureKit,
+                note: "ScreenCaptureKit audio (SCStream). Requires Screen Recording permission.",
             },
             notes: if true_hide {
                 vec!["Hidden from screen share via NSWindow.sharingType = .none."]

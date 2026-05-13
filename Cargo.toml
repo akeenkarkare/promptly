@@ -5,6 +5,7 @@ members = [
     "crates/promptly-core",
     "crates/promptly-stealth",
     "crates/promptly-store",
+    "crates/promptly-capture-mac",
 ]
 
 [workspace.package]
@@ -73,3 +74,12 @@ hex = "0.4"
 promptly-core = { path = "crates/promptly-core" }
 promptly-stealth = { path = "crates/promptly-stealth" }
 promptly-store = { path = "crates/promptly-store" }
+promptly-capture-mac = { path = "crates/promptly-capture-mac" }
+
+# macOS system audio: raw objc2 bindings (no Swift bridge → no Xcode dep).
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-core-media = "0.3"
+objc2-screen-capture-kit = "0.3"
+dispatch2 = "0.3"
+block2 = "0.6"

@@ -4,8 +4,7 @@ export type Os = "windows" | "macos" | "linux" | "other";
 export type AutoHide = "none" | "mac_screen_capture_kit" | "linux_portal_dbus";
 export type SysAudioBackend =
   | "wasapi"
-  | "core_audio_taps"
-  | "sc_stream_fallback"
+  | "screen_capture_kit"
   | "pipe_wire"
   | "pulse_audio"
   | "unsupported";

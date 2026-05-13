@@ -34,9 +34,6 @@ pub struct Segmenter {
     silence_run: u32,
     speech_frames: u32,
     start_ms: i64,
-    /// Monotonic clock for stamping utterance start. Set on first voiced
-    /// frame of each utterance; in `now_ms` units the caller passes in.
-    last_now_ms: i64,
 }
 
 impl Segmenter {
@@ -50,14 +47,12 @@ impl Segmenter {
             silence_run: 0,
             speech_frames: 0,
             start_ms: 0,
-            last_now_ms: 0,
         }
     }
 
     /// Feed mono 16 kHz samples + the *current* wall-clock millis at the end
     /// of the buffer. Returns 0+ finished utterances.
     pub fn push(&mut self, samples: &[f32], now_ms: i64) -> Result<Vec<Utterance>> {
-        self.last_now_ms = now_ms;
         self.buf_in.extend_from_slice(samples);
         let mut out = Vec::new();
 
@@ -119,9 +114,5 @@ impl Segmenter {
             started_at_ms,
             pcm_16k_mono: pcm,
         })
-    }
-
-    pub fn _last_now_ms(&self) -> i64 {
-        self.last_now_ms
     }
 }

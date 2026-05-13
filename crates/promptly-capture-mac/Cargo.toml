@@ -1,0 +1,30 @@
+[package]
+name = "promptly-capture-mac"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { workspace = true }
+objc2-foundation = { workspace = true, features = ["NSArray", "NSError", "NSString"] }
+objc2-core-media = { workspace = true, features = [
+    "CMSampleBuffer",
+    "CMBlockBuffer",
+    "objc2-core-audio-types",
+] }
+objc2-core-audio-types = "0.3"
+objc2-screen-capture-kit = { workspace = true, features = [
+    "SCStream",
+    "SCShareableContent",
+    "SCError",
+    "block2",
+    "objc2-core-media",
+    "objc2-core-graphics",
+] }
+dispatch2 = { workspace = true }
+block2 = { workspace = true }
+
+[dependencies]
+crossbeam-channel = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }

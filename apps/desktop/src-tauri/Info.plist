@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Mic prompt: triggered by cpal::default_input_device(). -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Promptly transcribes your microphone locally with Whisper to take meeting notes. Audio never leaves your machine unless you explicitly enable a cloud provider.</string>
+
+    <!-- Screen Recording prompt: triggered by ScreenCaptureKit when we
+         capture system audio (the "them" channel — what the other side of
+         a Zoom/Teams/Meet call is saying). We minimize the video path to
+         2x2 px and never read the frames. -->
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>Promptly captures system audio (Zoom/Teams/Meet output) to transcribe both sides of a call locally with Whisper. No video is recorded; the video frames the OS requires are reduced to 2x2 pixels and discarded.</string>
+</dict>
+</plist>

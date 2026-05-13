@@ -14,7 +14,7 @@
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use tokio::io::AsyncWriteExt;
 
 use crate::{CoreError, Result};
@@ -139,9 +139,5 @@ impl ModelStore {
         let mut hasher = Sha256::new();
         hasher.update(&bytes);
         Ok(hex::encode(hasher.finalize()))
-    }
-
-    pub fn _root(&self) -> &Path {
-        &self.root
     }
 }

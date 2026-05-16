@@ -39,6 +39,17 @@ pub fn run() {
             cmds::audio::start_capture,
             cmds::audio::stop_capture,
             cmds::audio::capture_status,
+            cmds::llm::list_ollama_models,
+            cmds::llm::ollama_status,
+            cmds::llm::pull_model,
+            cmds::llm::set_persona,
+            cmds::llm::set_model,
+            cmds::llm::get_persona,
+            cmds::llm::get_model,
+            cmds::llm::llm_ask,
+            cmds::llm::llm_cancel,
+            cmds::notes::get_notes_status,
+            cmds::notes::set_notes_folder,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

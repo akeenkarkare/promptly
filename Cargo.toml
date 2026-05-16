@@ -66,6 +66,15 @@ ndarray = "0.16"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
 futures = "0.3"
 
+# Local LLM (M3). stream feature is required for the streaming chat path.
+ollama-rs = { version = "0.3", default-features = false, features = ["stream", "rustls"] }
+
+# Regex for auto-suggest trigger heuristics + assorted parsing.
+regex = "1"
+
+# Timestamp formatting for notes.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
 # Hashing for model integrity
 sha2 = "0.10"
 hex = "0.4"

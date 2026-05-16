@@ -1,7 +1,11 @@
-//! Notes + RAG store: per-session Markdown writer (M3) and SQLite + sqlite-vec
-//! schema for cross-session retrieval (M5+ surface; M3 ships schema only).
+//! Notes store.
 //!
-//! Embeddings via `fastembed` (BGE-small-EN, 384-dim) — added in M3.
+//! v1 surface: per-session Markdown file, appended-to as the meeting
+//! progresses. SQLite + sqlite-vec for cross-session RAG land in M5;
+//! this crate's lib.rs intentionally only carries the Markdown writer
+//! so the user gets readable session files immediately.
+
+pub mod notes;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {

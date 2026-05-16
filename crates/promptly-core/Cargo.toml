@@ -34,5 +34,9 @@ futures = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
 
+# LLM (M3)
+ollama-rs = { workspace = true }
+regex = { workspace = true }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 promptly-capture-mac = { workspace = true }

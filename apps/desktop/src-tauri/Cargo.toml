@@ -26,6 +26,9 @@ tokio = { workspace = true }
 parking_lot = { workspace = true }
 cpal = { workspace = true }
 whisper-rs = { workspace = true }
+futures = { workspace = true }
+reqwest = { workspace = true }
+ollama-rs = { workspace = true }
 
 promptly-core = { workspace = true }
 promptly-stealth = { workspace = true }

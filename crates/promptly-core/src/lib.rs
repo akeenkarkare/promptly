@@ -7,6 +7,7 @@ pub mod audio;
 pub mod llm;
 pub mod pipeline;
 pub mod stt;
+pub mod transcript;
 pub mod vad;
 
 #[derive(Debug, thiserror::Error)]

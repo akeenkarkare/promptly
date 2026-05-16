@@ -121,14 +121,42 @@ pub async fn start_capture(
     })
     .map_err(|e| e.to_string())?;
 
-    // 4) Spawn a task that forwards transcript events to the renderer.
+    // 4) Open a session notes file if the user picked a folder.
+    let session = state
+        .notes_folder
+        .lock()
+        .clone()
+        .and_then(|folder| match promptly_store::notes::SessionWriter::create(&folder) {
+            Ok(w) => Some(std::sync::Arc::new(w)),
+            Err(e) => {
+                tracing::warn!(error = %e, "could not open notes file");
+                None
+            }
+        });
+    *state.session.lock() = session.clone();
+
+    // 5) Spawn a task that forwards transcript events to the renderer,
+    //    feeds the rolling TranscriptStore, appends to the session file,
+    //    and fires auto-suggest on qualifying `[them]` utterances.
     let transcripts = pipeline.transcripts.clone();
+    let transcript_store = state.transcript.clone();
+    let session_for_task = session.clone();
     let app_for_events = app.clone();
     tauri::async_runtime::spawn(async move {
         let mut rx = transcripts.lock().await;
         while let Some(delta) = rx.recv().await {
             tracing::info!(text = %delta.text, "transcript");
+            transcript_store.push(delta.clone());
+            if let Some(ref s) = session_for_task {
+                if let Err(e) = s.append_utterance(&delta) {
+                    tracing::warn!(error = %e, "notes append_utterance failed");
+                }
+            }
+            let trigger = promptly_core::transcript::should_auto_suggest(&delta);
             let _ = app_for_events.emit("transcript:append", delta);
+            if trigger {
+                crate::cmds::llm::trigger_auto_suggest(app_for_events.clone());
+            }
         }
     });
 
@@ -141,6 +169,13 @@ pub fn stop_capture(state: tauri::State<'_, AppState>) -> Result<(), String> {
     let mut guard = state.pipeline.lock();
     if guard.take().is_some() {
         tracing::info!("capture stopped");
+    }
+    if let Some(session) = state.session.lock().take() {
+        let model = state.model.lock().clone();
+        let persona_label = (*state.persona.lock()).label();
+        if let Err(e) = session.finalize(&model, persona_label) {
+            tracing::warn!(error = %e, "notes finalize failed");
+        }
     }
     Ok(())
 }

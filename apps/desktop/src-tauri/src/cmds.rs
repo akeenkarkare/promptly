@@ -1,4 +1,6 @@
-//! Tauri commands. LLM / notes commands land in M3.
+//! Tauri commands.
 
 pub mod audio;
+pub mod llm;
+pub mod notes;
 pub mod stealth;

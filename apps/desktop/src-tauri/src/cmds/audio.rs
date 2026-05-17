@@ -5,6 +5,7 @@
 //!   - `model:download`    — { done, total } during whisper model fetch.
 
 use cpal::traits::{DeviceTrait, HostTrait};
+use promptly_core::llm::LlmProvider;
 use promptly_core::pipeline::{Pipeline, PipelineConfig};
 use promptly_core::stt::{ModelSize, ModelStore};
 use serde::Serialize;
@@ -134,6 +135,32 @@ pub async fn start_capture(
             }
         });
     *state.session.lock() = session.clone();
+
+    // 4b) Pre-warm the LLM in the background so the first Ask doesn't
+    //     pay a 5-15 s cold-load penalty. Fire and forget.
+    {
+        let llm = state.llm.clone();
+        let model_guard = state.model.lock().clone();
+        tauri::async_runtime::spawn(async move {
+            let model = if !model_guard.is_empty() {
+                model_guard
+            } else {
+                // Lazily pick the first installed model.
+                match llm.list_models().await {
+                    Ok(models) => match models.into_iter().next() {
+                        Some(m) => m,
+                        None => return,
+                    },
+                    Err(_) => return,
+                }
+            };
+            if let Err(e) = llm.warm_up(&model).await {
+                tracing::debug!(error = %e, "model warmup failed (non-fatal)");
+            } else {
+                tracing::info!(%model, "LLM warmed up");
+            }
+        });
+    }
 
     // 5) Spawn a task that forwards transcript events to the renderer,
     //    feeds the rolling TranscriptStore, appends to the session file,

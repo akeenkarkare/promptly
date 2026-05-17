@@ -10,6 +10,9 @@ export const PERSONAS: { id: Persona; label: string }[] = [
   { id: "sales-coach", label: "Sales Coach" },
 ];
 
+export interface StartEvent {
+  question: string;
+}
 export interface TokenEvent {
   text: string;
 }
@@ -89,6 +92,10 @@ export function llmAsk(question?: string): Promise<void> {
 
 export function llmCancel(): Promise<void> {
   return invoke<void>("llm_cancel");
+}
+
+export function onLlmStart(cb: (e: StartEvent) => void): Promise<UnlistenFn> {
+  return listen<StartEvent>("llm:start", (e) => cb(e.payload));
 }
 
 export function onLlmToken(cb: (e: TokenEvent) => void): Promise<UnlistenFn> {

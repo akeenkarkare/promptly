@@ -129,6 +129,13 @@ pub fn get_model(state: tauri::State<'_, AppState>) -> String {
 }
 
 #[derive(Debug, Serialize, Clone)]
+pub struct StartEvent {
+    /// Trigger question, "" for auto-suggest. Lets the UI render a
+    /// placeholder card before the first token lands.
+    pub question: String,
+}
+
+#[derive(Debug, Serialize, Clone)]
 pub struct TokenEvent {
     pub text: String,
 }
@@ -267,6 +274,16 @@ fn spawn_stream_task(
     persona_label: &'static str,
 ) -> JoinHandle<()> {
     tauri::async_runtime::spawn(async move {
+        // Tell the UI a stream is starting *before* the first network
+        // hop, so a placeholder card appears immediately instead of after
+        // the model's cold-load delay.
+        let _ = app.emit(
+            "llm:start",
+            StartEvent {
+                question: question.clone(),
+            },
+        );
+
         let mut stream = match llm.stream(&model, messages).await {
             Ok(s) => s,
             Err(e) => {

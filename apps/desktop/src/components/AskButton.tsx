@@ -1,21 +1,32 @@
-import { useState } from "react";
-import { llmAsk } from "../lib/llm";
+import { useEffect, useState } from "react";
+import { llmAsk, onLlmDone, onLlmError, onLlmStart } from "../lib/llm";
 
 interface Props {
   onError: (msg: string) => void;
 }
 
 export function AskButton({ onError }: Props) {
-  const [busy, setBusy] = useState(false);
+  /// "asking" while a stream is in flight (start → done/error). Source of
+  /// truth is the Rust side via the LLM events, not local optimism, so
+  /// auto-suggest also disables the button while running.
+  const [asking, setAsking] = useState(false);
+
+  useEffect(() => {
+    const unlisteners: Promise<() => void>[] = [
+      onLlmStart(() => setAsking(true)),
+      onLlmDone(() => setAsking(false)),
+      onLlmError(() => setAsking(false)),
+    ];
+    return () => {
+      for (const u of unlisteners) u.then((fn) => fn());
+    };
+  }, []);
 
   async function handleAsk() {
-    setBusy(true);
     try {
       await llmAsk();
     } catch (e) {
       onError(String(e));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -24,10 +35,10 @@ export function AskButton({ onError }: Props) {
       type="button"
       className="ask-button"
       onClick={handleAsk}
-      disabled={busy}
+      disabled={asking}
       title="Suggest a response based on the recent transcript"
     >
-      {busy ? "Asking…" : "Ask"}
+      Ask
     </button>
   );
 }

@@ -94,6 +94,10 @@ export function llmCancel(): Promise<void> {
   return invoke<void>("llm_cancel");
 }
 
+export function onHotkeyAsk(cb: () => void): Promise<UnlistenFn> {
+  return listen<null>("hotkey:ask", () => cb());
+}
+
 export function onLlmStart(cb: (e: StartEvent) => void): Promise<UnlistenFn> {
   return listen<StartEvent>("llm:start", (e) => cb(e.payload));
 }

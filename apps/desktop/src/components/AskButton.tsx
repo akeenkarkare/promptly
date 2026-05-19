@@ -1,14 +1,21 @@
 import { useEffect, useState } from "react";
-import { llmAsk, onLlmDone, onLlmError, onLlmStart } from "../lib/llm";
+import {
+  llmAsk,
+  llmCancel,
+  onHotkeyAsk,
+  onLlmDone,
+  onLlmError,
+  onLlmStart,
+} from "../lib/llm";
 
 interface Props {
   onError: (msg: string) => void;
 }
 
 export function AskButton({ onError }: Props) {
-  /// "asking" while a stream is in flight (start → done/error). Source of
-  /// truth is the Rust side via the LLM events, not local optimism, so
-  /// auto-suggest also disables the button while running.
+  /// "asking" between llm:start and llm:done/error. Source of truth is
+  /// Rust events, not local optimism — auto-suggest also flips this so
+  /// the button correctly becomes Stop during an automatic stream.
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
@@ -16,15 +23,34 @@ export function AskButton({ onError }: Props) {
       onLlmStart(() => setAsking(true)),
       onLlmDone(() => setAsking(false)),
       onLlmError(() => setAsking(false)),
+      // Cmd/Ctrl+Shift+Return mirrors a click on the Ask button.
+      onHotkeyAsk(() => {
+        // If a stream is in flight, hotkey cancels it; otherwise it asks.
+        // This matches what clicking the button does in either state.
+        // We read the latest `asking` via a functional setState dance to
+        // avoid stale-closure issues.
+        setAsking((prev) => {
+          if (prev) {
+            llmCancel().catch((e) => onError(String(e)));
+          } else {
+            llmAsk().catch((e) => onError(String(e)));
+          }
+          return prev;
+        });
+      }),
     ];
     return () => {
       for (const u of unlisteners) u.then((fn) => fn());
     };
-  }, []);
+  }, [onError]);
 
-  async function handleAsk() {
+  async function handle() {
     try {
-      await llmAsk();
+      if (asking) {
+        await llmCancel();
+      } else {
+        await llmAsk();
+      }
     } catch (e) {
       onError(String(e));
     }
@@ -33,12 +59,15 @@ export function AskButton({ onError }: Props) {
   return (
     <button
       type="button"
-      className="ask-button"
-      onClick={handleAsk}
-      disabled={asking}
-      title="Suggest a response based on the recent transcript"
+      className={asking ? "ask-button stop" : "ask-button"}
+      onClick={handle}
+      title={
+        asking
+          ? "Cancel the current answer (Cmd+Shift+Return)"
+          : "Suggest a response based on the recent transcript (Cmd+Shift+Return)"
+      }
     >
-      Ask
+      {asking ? "Stop" : "Ask"}
     </button>
   );
 }

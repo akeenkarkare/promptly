@@ -12,8 +12,9 @@ use ollama_rs::Ollama;
 use promptly_core::llm::{build_messages, ChatMessage, LlmProvider, OllamaProvider, Persona};
 use promptly_store::notes::SessionWriter;
 use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter};
 
@@ -167,6 +168,7 @@ pub async fn llm_ask(
     let handle = spawn_stream_task(
         app.clone(),
         state.llm.clone(),
+        state.llm_streaming.clone(),
         model,
         messages,
         question.unwrap_or_default(),
@@ -178,8 +180,18 @@ pub async fn llm_ask(
 }
 
 #[tauri::command]
-pub fn llm_cancel(state: tauri::State<'_, AppState>) {
+pub fn llm_cancel(app: AppHandle, state: tauri::State<'_, AppState>) {
     abort_inflight(&state);
+    // Aborting a JoinHandle bypasses our normal done/error emits, so the
+    // UI's "asking…" state would stick forever. Surface an error so the
+    // AskButton flips back to idle and AnswerStream closes the card.
+    state.llm_streaming.store(false, Ordering::Relaxed);
+    let _ = app.emit(
+        "llm:error",
+        ErrorEvent {
+            message: "cancelled".into(),
+        },
+    );
 }
 
 fn abort_inflight(state: &tauri::State<'_, AppState>) {
@@ -204,12 +216,41 @@ async fn resolve_model(state: &tauri::State<'_, AppState>) -> Result<String, Str
     Ok(pick)
 }
 
+/// Minimum delay between auto-suggest triggers. A burst of questions
+/// from the speaker would otherwise fan out into N stomping streams.
+const AUTO_SUGGEST_COOLDOWN: Duration = Duration::from_secs(5);
+
 /// Fire auto-suggest from the transcript path. Caller already validated
 /// `should_auto_suggest`. Safe to call when Ollama is unreachable.
+///
+/// Two gates: skip if a stream is already running (manual Ask or a
+/// previous auto-suggest still firing tokens), and skip if the last
+/// auto-suggest was within the cooldown window.
 pub fn trigger_auto_suggest(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         use tauri::Manager;
         let state: tauri::State<AppState> = app.state();
+
+        // Gate 1: don't stomp an in-flight stream.
+        if state.llm_streaming.load(Ordering::Relaxed) {
+            tracing::debug!("auto-suggest skipped: stream already in flight");
+            return;
+        }
+
+        // Gate 2: cooldown.
+        {
+            let mut last = state.last_auto_suggest.lock();
+            if let Some(prev) = *last {
+                if prev.elapsed() < AUTO_SUGGEST_COOLDOWN {
+                    tracing::debug!(
+                        elapsed_ms = prev.elapsed().as_millis() as u64,
+                        "auto-suggest skipped: cooldown"
+                    );
+                    return;
+                }
+            }
+            *last = Some(Instant::now());
+        }
 
         let model_pick = {
             let m = state.model.lock().clone();
@@ -250,6 +291,7 @@ pub fn trigger_auto_suggest(app: AppHandle) {
         let handle = spawn_stream_task(
             app.clone(),
             state.llm.clone(),
+            state.llm_streaming.clone(),
             model,
             messages,
             String::new(),
@@ -264,16 +306,26 @@ pub fn trigger_auto_suggest(app: AppHandle) {
 /// `trigger_auto_suggest` share. Accumulates streamed tokens, emits
 /// per-chunk events, and on natural completion appends the full answer
 /// to the active session notes file (if any).
+///
+/// Sets `llm_streaming = true` immediately and uses an RAII guard to
+/// clear it on every exit (normal end, error, panic). Auto-suggest
+/// checks this flag to avoid stomping an in-flight stream.
 fn spawn_stream_task(
     app: AppHandle,
     llm: Arc<OllamaProvider>,
+    streaming_flag: Arc<AtomicBool>,
     model: String,
     messages: Vec<ChatMessage>,
     question: String,
     session: Option<Arc<SessionWriter>>,
     persona_label: &'static str,
 ) -> JoinHandle<()> {
+    streaming_flag.store(true, Ordering::Relaxed);
+    let guard = StreamingGuard(streaming_flag);
+
     tauri::async_runtime::spawn(async move {
+        let _g = guard; // dropped on task exit, clears the flag
+
         // Tell the UI a stream is starting *before* the first network
         // hop, so a placeholder card appears immediately instead of after
         // the model's cold-load delay.
@@ -326,6 +378,16 @@ fn spawn_stream_task(
 
         let _ = app.emit("llm:done", DoneEvent { question });
     })
+}
+
+/// Drops the streaming flag back to false whenever the task exits,
+/// including via panic. We can't rely on emitting a final event because
+/// JoinHandle::abort short-circuits the loop body.
+struct StreamingGuard(Arc<AtomicBool>);
+impl Drop for StreamingGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Relaxed);
+    }
 }
 
 fn now_ms() -> i64 {

@@ -2,6 +2,11 @@ mod cmds;
 mod state;
 mod window;
 
+use tauri::{Emitter, Manager};
+use tauri_plugin_global_shortcut::{
+    Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
+};
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tracing_subscriber::fmt()
@@ -29,6 +34,7 @@ pub fn run() {
         .manage(state::AppState::default())
         .setup(|app| {
             window::configure_overlay_for_app(&app.handle());
+            register_global_shortcuts(&app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -53,4 +59,39 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// Global hotkeys, registered once on startup:
+///
+/// - `Cmd/Ctrl+Shift+Return` — fire Ask. Emits `hotkey:ask` so the
+///   renderer can trigger its own llm_ask flow (keeps the busy-state
+///   logic in one place).
+/// - `Cmd/Ctrl+Shift+\` — toggle overlay visibility (show/hide). Done
+///   directly in Rust because it doesn't touch any LLM state.
+fn register_global_shortcuts(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let ask_shortcut = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::Enter);
+    let toggle_shortcut =
+        Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::Backslash);
+
+    let gs = app.global_shortcut();
+    gs.on_shortcuts(
+        [ask_shortcut, toggle_shortcut],
+        move |app, shortcut, event| {
+            // Only fire on key down — ShortcutState::Released also fires
+            // for every release, which would double-trigger.
+            if event.state() != ShortcutState::Pressed {
+                return;
+            }
+            if shortcut == &ask_shortcut {
+                let _ = app.emit("hotkey:ask", ());
+            } else if shortcut == &toggle_shortcut {
+                if let Some(win) = app.get_webview_window("main") {
+                    let visible = win.is_visible().unwrap_or(true);
+                    let _ = if visible { win.hide() } else { win.show() };
+                }
+            }
+        },
+    )?;
+    tracing::info!("global shortcuts registered");
+    Ok(())
 }

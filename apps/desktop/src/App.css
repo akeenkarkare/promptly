@@ -273,6 +273,12 @@ button.secondary:hover { background: rgba(239, 68, 68, 0.28); }
 }
 .ask-button:hover { background: rgba(96, 165, 250, 0.32); }
 .ask-button:disabled { opacity: 0.5; cursor: progress; }
+.ask-button.stop {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+}
+.ask-button.stop:hover { background: rgba(239, 68, 68, 0.32); }
 
 /* AnswerStream */
 .answers {

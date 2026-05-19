@@ -6,7 +6,9 @@ use promptly_core::pipeline::Pipeline;
 use promptly_core::transcript::TranscriptStore;
 use promptly_store::notes::SessionWriter;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
+use std::time::Instant;
 use tauri::async_runtime::JoinHandle;
 
 pub struct AppState {
@@ -16,6 +18,14 @@ pub struct AppState {
     /// Aborts the currently-streaming LLM response if any. New requests
     /// cancel the previous one — only one answer in flight at a time.
     pub llm_inflight: Mutex<Option<JoinHandle<()>>>,
+    /// True while a stream is active (between `llm:start` and
+    /// `llm:done`/`llm:error`/cancel). Used by auto-suggest to skip
+    /// firing while a previous answer is still streaming.
+    pub llm_streaming: Arc<AtomicBool>,
+    /// Wall-clock of the last auto-suggest trigger. Cooldown is enforced
+    /// against this so a burst of questions doesn't fan out into three
+    /// stomping streams. Manual Ask bypasses the cooldown.
+    pub last_auto_suggest: Mutex<Option<Instant>>,
     /// Active persona; flipped from the renderer.
     pub persona: Mutex<Persona>,
     /// Currently selected Ollama model name. Empty string means "use the
@@ -35,6 +45,8 @@ impl Default for AppState {
             transcript: TranscriptStore::new(),
             llm: Arc::new(OllamaProvider::default()),
             llm_inflight: Mutex::new(None),
+            llm_streaming: Arc::new(AtomicBool::new(false)),
+            last_auto_suggest: Mutex::new(None),
             persona: Mutex::new(Persona::default()),
             model: Mutex::new(String::new()),
             notes_folder: Mutex::new(None),
